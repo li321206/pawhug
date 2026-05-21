@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>PawHug - 毛茸茸的拥抱</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(180deg, #fff5f0 0%, #ffe4d6 100%);
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        .pet {
+            font-size: 140px;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            user-select: none;
+        }
+        .pet.hugging {
+            transform: scale(1.4) rotate(4deg);
+        }
+        .pet.purring {
+            animation: breathe 2s ease-in-out infinite;
+        }
+        @keyframes breathe {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.07); }
+        }
+        .message {
+            font-size: 1.2rem;
+            color: #7a6158;
+            margin-top: 20px;
+            min-height: 3em;
+            text-align: center;
+            padding: 0 30px;
+            transition: opacity 0.3s;
+        }
+        .input-area {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            width: 90%;
+            max-width: 360px;
+        }
+        input {
+            flex: 1;
+            padding: 12px 16px;
+            border-radius: 30px;
+            border: 2px solid #e0c8b8;
+            background: white;
+            font-size: 1rem;
+            outline: none;
+        }
+        button {
+            background: #f8a68b;
+            border: none;
+            color: white;
+            border-radius: 30px;
+            padding: 0 20px;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .mic-btn {
+            background: #c1a79b;
+        }
+        .mic-btn.listening {
+            background: #e06b6b;
+            animation: pulse 0.8s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .quiet {
+            margin-top: 40px;
+            font-size: 0.85rem;
+            color: #b8a094;
+        }
+    </style>
+</head>
+<body>
+    <div class="pet" id="pet" onclick="triggerHug()">🐶</div>
+    <div class="message" id="message">我一直在这里哦～</div>
+    <div class="input-area">
+        <input type="text" id="textInput" placeholder="说点什么吧…（如：今天不开心）" autocomplete="off">
+        <button onclick="processInput()">发送</button>
+        <button id="micBtn" class="mic-btn" onclick="toggleMic()">🎤</button>
+    </div>
+    <div class="quiet">你可以只是看着我，我也在陪着你。</div>
+
+    <script>
+        // 状态
+        let petPhase = "normal";
+        const petEl = document.getElementById("pet");
+        const msgEl = document.getElementById("message");
+        const inputEl = document.getElementById("textInput");
+        const micBtn = document.getElementById("micBtn");
+        let recognition = null;
+        let isListening = false;
+
+        // 尝试振动（安卓有效，iOS Safari 只支持基本振动）
+        function vibrate(pattern) {
+            if (navigator.vibrate) {
+                navigator.vibrate(pattern);
+            }
+        }
+
+        // 心跳振动模式
+        function vibrateHeartbeat() {
+            vibrate([100, 200, 100, 200, 100]);
+        }
+
+        // 呼噜模式：长短振动循环
+        function vibratePurr() {
+            vibrate([500]);
+        }
+
+        // 设置宠物状态
+        function setPetPhase(phase, message, vibration) {
+            petPhase = phase;
+            petEl.className = 'pet';
+            if (phase === 'hugging') petEl.classList.add('hugging');
+            if (phase === 'purring') petEl.classList.add('purring');
+            msgEl.textContent = message;
+            if (vibration) vibration();
+            // 自动恢复
+            clearTimeout(window.petTimer);
+            window.petTimer = setTimeout(() => {
+                petEl.className = 'pet';
+                msgEl.textContent = '我一直在这里哦～';
+                petPhase = 'normal';
+            }, 2500);
+        }
+
+        function triggerHug() {
+            setPetPhase('hugging', '（用毛茸茸的身体抱住你）没关系，我在呢。', vibrateHeartbeat);
+        }
+
+        function triggerPurr() {
+            setPetPhase('purring', '（蜷在你身边，呼噜呼噜…）我们一起歇一会。', vibratePurr);
+        }
+
+        function triggerHappy() {
+            setPetPhase('normal', '太好了！我也好开心～（转圈圈）', () => vibrate([200, 100, 200]));
+        }
+
+        function triggerNuzzle() {
+            setPetPhase('normal', '嗯嗯，我在听呢。', () => vibrate(100));
+        }
+
+        // 情绪关键词匹配
+        function processInput() {
+            const text = inputEl.value.trim().toLowerCase();
+            if (!text) return;
+            inputEl.value = '';
+
+            if (text.includes('不开心') || text.includes('难过') || text.includes('哭') || text.includes('伤心') || text.includes('压力')) {
+                triggerHug();
+            } else if (text.includes('开心') || text.includes('哈哈') || text.includes('好事')) {
+                triggerHappy();
+            } else if (text.includes('累') || text.includes('疲惫') || text.includes('困')) {
+                triggerPurr();
+            } else {
+                triggerNuzzle();
+            }
+        }
+
+        // 回车发送
+        inputEl.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') processInput();
+        });
+
+        // 语音识别（需 HTTPS 或 localhost）
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'zh-CN';
+            recognition.continuous = false;
+            recognition.interimResults = false;
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                inputEl.value = transcript;
+                processInput();
+                stopMic();
+            };
+
+            recognition.onerror = () => stopMic();
+            recognition.onend = () => stopMic();
+        } else {
+            micBtn.style.display = 'none';
+        }
+
+        function toggleMic() {
+            if (!recognition) return;
+            if (isListening) {
+                stopMic();
+            } else {
+                try {
+                    recognition.start();
+                    isListening = true;
+                    micBtn.classList.add('listening');
+                    micBtn.textContent = '🔴';
+                } catch (e) {
+                    // 忽略重复启动错误
+                }
+            }
+        }
+
+        function stopMic() {
+            isListening = false;
+            micBtn.classList.remove('listening');
+            micBtn.textContent = '🎤';
+            try { recognition.stop(); } catch(e) {}
+        }
+
+        // 安静陪伴：随机轻微动作
+        setInterval(() => {
+            if (petPhase === 'normal') {
+                petEl.style.transform = 'rotate(1deg)';
+                setTimeout(() => { petEl.style.transform = ''; }, 300);
+                vibrate(50);
+            }
+        }, 8000);
+
+        // 防止手机双击缩放
+        document.addEventListener('dblclick', (e) => e.preventDefault());
+    </script>
+</body>
+</html>
